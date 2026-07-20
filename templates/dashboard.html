@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AWS Cost Ledger</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+</head>
+<body>
+
+<div class="ledger">
+
+  <header class="ledger-head">
+    <div class="mark">
+      <span class="mark-dot"></span>
+      <span class="mark-text">AWS COST LEDGER</span>
+    </div>
+    <div class="head-meta">
+      <span class="meta-label">Account</span>
+      <span class="meta-value">218908192357</span>
+      <span class="meta-sep">·</span>
+      <span class="meta-label">Region</span>
+      <span class="meta-value">us-east-1</span>
+      <button class="refresh-btn" onclick="location.reload()">Refresh</button>
+    </div>
+  </header>
+
+  {% if not data.has_data %}
+  <div class="empty-state">
+    <p class="empty-title">No entries yet.</p>
+    <p class="empty-sub">The ledger updates automatically once each day. Check back after the first scheduled run, or trigger the Lambda manually to seed today's entry.</p>
+  </div>
+  {% else %}
+
+  <section class="total-strip">
+    <div class="total-block">
+      <span class="total-label">Total recorded spend</span>
+      <span class="total-figure">${{ "%.2f"|format(data.total_spend) }}</span>
+      <span class="total-rule"></span>
+    </div>
+
+    <div class="stat-cluster">
+      <div class="stat">
+        <span class="stat-label">Today</span>
+        <span class="stat-value">${{ "%.2f"|format(data.today_spend) }}</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Yesterday</span>
+        <span class="stat-value">${{ "%.2f"|format(data.yesterday_spend) }}</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Change</span>
+        <span class="stat-value {{ 'up' if data.percent_change > 0 else 'down' if data.percent_change < 0 else '' }}">
+          {{ "+" if data.percent_change > 0 else "" }}{{ data.percent_change }}%
+        </span>
+      </div>
+    </div>
+  </section>
+
+  <section class="chart-row">
+    <div class="chart-card wide">
+      <div class="chart-card-head">
+        <h2>Daily spend</h2>
+        <span class="chart-card-sub">Pulse of your account, day over day</span>
+      </div>
+      <div class="chart-canvas-wrap">
+        <canvas id="trendChart"></canvas>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-card-head">
+        <h2>By service</h2>
+        <span class="chart-card-sub">Where it's going</span>
+      </div>
+      <div class="chart-canvas-wrap">
+        <canvas id="serviceChart"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <section class="ledger-table-wrap">
+    <div class="chart-card-head">
+      <h2>Recent entries</h2>
+      <span class="chart-card-sub">Last {{ data.recent_records|length }} recorded line items</span>
+    </div>
+
+    <table class="ledger-table">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Service</th>
+          <th class="align-right">Cost</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in data.recent_records %}
+        <tr>
+          <td class="mono">{{ r.Date }}</td>
+          <td>{{ r.Service }}</td>
+          <td class="mono cost-figure align-right">${{ "%.4f"|format(r.Cost) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  {% endif %}
+
+  <footer class="ledger-footer">
+    <span>Built with Flask · Boto3 · Lambda · EventBridge · Cost Explorer · DynamoDB</span>
+  </footer>
+
+</div>
+
+<script>
+  const trendDates = {{ data.trend_dates | tojson }};
+  const trendTotals = {{ data.trend_totals | tojson }};
+  const serviceLabels = {{ data.service_labels | tojson }};
+  const serviceTotals = {{ data.service_totals | tojson }};
+</script>
+<script src="{{ url_for('static', filename='script.js') }}"></script>
+
+</body>
+</html>
